@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>MedPredict — Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body{font-family: system-ui, Arial; margin:20px;}
+    .cards{display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-bottom:24px;}
+    .card{padding:16px; border:1px solid #ddd; border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,.05);}
+    .grid{display:grid; grid-template-columns: 1fr 1fr; gap:24px;}
+    canvas{background:#fff; border:1px solid #eee; border-radius:10px; padding:10px;}
+  </style>
+</head>
+<body>
+  <h1>MedPredict — Tableau de bord</h1>
+
+  <!-- KPI cards -->
+  <div class="cards">
+    <div class="card"><b>Patients</b><div id="kpiPatients">…</div></div>
+    <div class="card"><b>RDV (24h)</b><div id="kpiRdv">…</div></div>
+    <div class="card"><b>Stocks critiques</b><div id="kpiStock">…</div></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <h3>RDV — 7 jours</h3>
+      <canvas id="rdvChart" height="140"></canvas>
+    </div>
+    <div>
+      <h3>Stocks vs Seuil (Top 8 critiques)</h3>
+      <canvas id="stockChart" height="140"></canvas>
+    </div>
+  </div>
+
+  <p style="margin-top:24px;">
+    <a href="/admin/">Administration</a> • <a href="/api/">API</a>
+  </p>
+
+<script>
+(async () => {
+  // Si tu es connecté à /admin, la SessionAuthentication suffit.
+  // Sinon, tu peux ajouter un token JWT ici :
+  const JWT = ''; // ex: 'eyJhbGciOiJI...'; sinon laisse vide
+  const headers = JWT ? { 'Authorization': 'Bearer ' + JWT } : {};
+
+  async function jget(url){
+    const r = await fetch(url, {headers});
+    return await r.json();
+  }
+
+  // 1) KPI cards
+  const kpi = await jget('/api/stats/summary/');
+  document.getElementById('kpiPatients').textContent = kpi.patients;
+  document.getElementById('kpiRdv').textContent = kpi.rdv_24h;
+  document.getElementById('kpiStock').textContent = kpi.stocks_critiques;
+
+  // 2) RDV 7 jours
+  const rdv = await jget('/api/stats/rdv_7d/');
+  new Chart(document.getElementById('rdvChart'), {
+    type: 'line',
+    data: { labels: rdv.labels,
+            datasets: [{ label:'RDV', data: rdv.values, fill:false, tension:.25 }] },
+    options: { plugins:{legend:{display:true}}, scales:{y:{beginAtZero:true}} }
+  });
+
+  // 3) Stocks critiques
+  const st = await jget('/api/stats/stocks/');
+  const labels = st.map(x=>x.produit);
+  const qtes = st.map(x=>x.qte);
+  const seuils = st.map(x=>x.seuil_alerte);
+
+  new Chart(document.getElementById('stockChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Quantité', data: qtes },
+        { label:'Seuil', data: seuils }
+      ]
+    },
+    options: { plugins:{legend:{display:true}}, scales:{y:{beginAtZero:true}} }
+  });
+})();
+</script>
+</body>
+</html>
